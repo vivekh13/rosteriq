@@ -1,0 +1,1286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RosterIQ — AI Workforce & Roster Management</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    html, body { min-height: 100vh; margin: 0; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #F4F7FB;
+      background-image:
+        radial-gradient(at 20% 0%, rgba(99, 102, 241, 0.09) 0px, transparent 45%),
+        radial-gradient(at 90% 90%, rgba(16, 185, 129, 0.08) 0px, transparent 45%),
+        radial-gradient(#DCE4F0 1px, transparent 1px);
+      background-size: 100% 100%, 100% 100%, 22px 22px;
+      background-repeat: no-repeat, no-repeat, repeat;
+      background-attachment: fixed;
+      color: #0F172A;
+    }
+    .nav-item.active { background-color: #EEF2FF; color: #4338CA; font-weight: 600; }
+    .cell-btn { transition: transform 0.1s ease, box-shadow 0.1s ease; }
+    .cell-btn:hover { transform: scale(1.08); box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12); }
+    .pill-W   { background: #DCFCE7; color: #166534; }
+    .pill-OFF { background: #F1F5F9; color: #475569; }
+    .pill-HOL { background: #FEF3C7; color: #92400E; }
+    .pill-LV  { background: #FFE4E6; color: #BE123C; }
+    .pill-CO  { background: #F3E8FF; color: #7E22CE; }
+    .pill--   { background: #F8FAFC; color: #94A3B8; }
+    ::-webkit-scrollbar { height: 8px; width: 8px; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 999px; }
+  </style>
+</head>
+<body class="min-h-screen">
+
+  <!-- Sidebar -->
+  <aside class="w-64 bg-white border-r border-slate-200 flex flex-col justify-between fixed h-full z-20">
+    <div>
+      <div class="px-6 py-5 border-b border-slate-100 flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center font-extrabold text-lg shadow-sm">R</div>
+        <div>
+          <h1 class="font-bold text-slate-900 leading-tight text-base">RosterIQ</h1>
+          <p class="text-[11px] text-slate-500 font-medium">AI Workforce Ops</p>
+        </div>
+      </div>
+
+      <nav class="p-3 space-y-1 mt-2">
+        <button onclick="switchTab('roster')" id="nav-roster" class="nav-item active w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm text-slate-600 hover:bg-slate-50 transition">
+          <span>📅</span> Command Center & Roster
+        </button>
+        <button onclick="switchTab('simulator')" id="nav-simulator" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm text-slate-600 hover:bg-slate-50 transition">
+          <span>⚡</span> Conflicts & Simulator
+        </button>
+        <button onclick="switchTab('ml')" id="nav-ml" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm text-slate-600 hover:bg-slate-50 transition">
+          <span>🧠</span> ML Forecast & Burnout
+        </button>
+        <button onclick="switchTab('brands')" id="nav-brands" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm text-slate-600 hover:bg-slate-50 transition">
+          <span>🏷️</span> Brands & SPOF Radar
+        </button>
+        <button onclick="switchTab('payroll')" id="nav-payroll" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm text-slate-600 hover:bg-slate-50 transition">
+          <span>💰</span> HR Payroll & Comp-Off
+        </button>
+        <button onclick="switchTab('onboarding')" id="nav-onboarding" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm text-slate-600 hover:bg-slate-50 transition">
+          <span>⚙️</span> Data & Onboarding
+        </button>
+        <button onclick="switchTab('audit')" id="nav-audit" class="nav-item w-full flex items-center gap-3 px-3.5 py-2.5 rounded-lg text-sm text-slate-600 hover:bg-slate-50 transition">
+          <span>🧾</span> Activity Log
+        </button>
+      </nav>
+    </div>
+
+    <div class="p-4 border-t border-slate-100 space-y-2.5">
+      <div class="bg-indigo-50 rounded-xl p-3">
+        <p class="text-xs font-semibold text-indigo-900">ML Models Active</p>
+        <p class="text-[11px] text-indigo-700 mt-0.5">Forecast + Burnout Risk synced.</p>
+      </div>
+      <div class="flex items-center justify-between px-2 py-1.5 bg-slate-50 rounded-xl border border-slate-200">
+        <div class="min-w-0">
+          <p class="text-xs font-bold text-slate-800 truncate">{{ user.name if user else 'Ops Manager' }}</p>
+          <p class="text-[10px] text-slate-500 truncate">{{ user.role if user else 'Operations Manager' }}</p>
+        </div>
+        <a href="/logout" class="text-[11px] font-semibold text-rose-600 hover:text-rose-800 shrink-0 ml-2">Logout</a>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main Content -->
+  <main class="ml-64 min-h-screen overflow-x-hidden">
+    <!-- Top Control Bar -->
+    <header class="bg-white border-b border-slate-200 px-8 py-4 flex flex-wrap items-center justify-between gap-4 sticky top-0 z-10">
+      <div>
+        <h2 id="page-title" class="text-xl font-bold text-slate-900">Command Center & Monthly Roster</h2>
+        <p class="text-xs text-slate-500 mt-0.5">Click any shift cell in the grid to live-edit and re-validate coverage instantly.</p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="month-select" onchange="loadDashboard()" class="bg-slate-50 border border-slate-300 text-slate-800 text-xs font-medium rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 outline-none">
+          <option value="2026-12" selected>December 2026</option>
+          <option value="2027-01">January 2027</option>
+          <option value="2027-02">February 2027</option>
+        </select>
+
+        <select id="pod-select" onchange="loadDashboard()" class="bg-slate-50 border border-slate-300 text-slate-800 text-xs font-medium rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 outline-none">
+          <option value="All">All Pods</option>
+        </select>
+
+        <button onclick="autoResolveGaps()" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition">
+          ⚡ Auto-Resolve Gaps
+        </button>
+
+        <button onclick="copyWhatsAppRoster()" class="px-3.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+          📋 Copy WhatsApp
+        </button>
+
+        <button onclick="regenerateRoster()" class="px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+          ↻ Reset Month
+        </button>
+
+        <button onclick="exportExcel()" class="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition">
+          ⬇ Export Excel
+        </button>
+
+        <!-- Smart Alert Bell -->
+        <div class="relative">
+          <button onclick="toggleAlerts()" class="relative px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm transition" title="Smart Alerts">
+            🔔
+            <span id="alert-badge" class="hidden absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-600 text-white text-[10px] font-bold flex items-center justify-center">0</span>
+          </button>
+          <div id="alert-dropdown" class="hidden absolute right-0 mt-2 w-80 bg-white rounded-2xl border border-slate-200 shadow-2xl z-50 overflow-hidden">
+            <div class="px-4 py-3 bg-slate-50 border-b border-slate-100 flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-800">🔔 Smart Alerts</span>
+              <button onclick="toggleAlerts()" class="text-xs text-slate-400 hover:text-slate-700">✕</button>
+            </div>
+            <div id="alert-list" class="max-h-72 overflow-y-auto divide-y divide-slate-100 text-xs"></div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg text-sm font-medium"></div>
+
+    <div class="p-8 space-y-6">
+      <!-- KPI Strip -->
+      <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Coverage Health</p>
+          <div class="flex items-baseline justify-between mt-2">
+            <h3 id="kpi-coverage" class="text-3xl font-extrabold text-emerald-600">--%</h3>
+            <span id="kpi-slots" class="text-xs font-medium text-slate-500">-- / -- slots</span>
+          </div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Hard Coverage Gaps</p>
+          <div class="flex items-baseline justify-between mt-2">
+            <h3 id="kpi-gaps" class="text-3xl font-extrabold text-rose-600">--</h3>
+            <span id="kpi-soft" class="text-xs font-medium text-amber-600">-- soft overrides</span>
+          </div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">High Burnout Risk</p>
+          <div class="flex items-baseline justify-between mt-2">
+            <h3 id="kpi-risk" class="text-3xl font-extrabold text-amber-600">--</h3>
+            <span class="text-xs font-medium text-slate-500">ML-flagged staff</span>
+          </div>
+        </div>
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Est. Monthly Payroll</p>
+          <div class="flex items-baseline justify-between mt-2">
+            <h3 id="kpi-payroll" class="text-3xl font-extrabold text-indigo-600">₹--</h3>
+            <span class="text-xs font-medium text-slate-500">incl. 1.5x OT</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 1: COMMAND CENTER & INTERACTIVE ROSTER -->
+      <section id="tab-roster" class="tab-panel space-y-5">
+        <!-- SLA Penalty vs Savings ROI Bar -->
+        <div id="roi-banner" class="bg-gradient-to-r from-indigo-600 to-emerald-600 text-white rounded-2xl px-6 py-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-indigo-100">Business Impact Snapshot</p>
+            <p id="roi-headline" class="text-sm font-bold mt-0.5">Checking SLA penalty exposure...</p>
+          </div>
+          <button onclick="autoResolveGaps()" class="px-4 py-2 rounded-xl bg-white text-indigo-700 hover:bg-indigo-50 text-xs font-extrabold shadow-sm transition">
+            ⚡ Fix All Gaps & Save
+          </button>
+        </div>
+
+        <!-- Pod Health Scorecard -->
+        <div id="pod-scorecard-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-6 py-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 class="font-bold text-slate-900">Interactive Monthly Roster Grid</h3>
+              <p class="text-xs text-slate-500">Click any cell to override shift status. Changes auto-validate client SLAs.</p>
+            </div>
+            <div class="flex items-center gap-2 text-xs font-semibold">
+              <span class="px-2.5 py-1 rounded-md pill-W">W = Working</span>
+              <span class="px-2.5 py-1 rounded-md pill-OFF">OFF = Weekly Off</span>
+              <span class="px-2.5 py-1 rounded-md pill-HOL">HOL = Holiday</span>
+              <span class="px-2.5 py-1 rounded-md pill-LV">LV = Leave</span>
+              <span class="px-2.5 py-1 rounded-md pill-CO">CO = Comp-Off</span>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead id="roster-thead" class="bg-slate-50 text-[11px] uppercase tracking-wider text-slate-500 border-b border-slate-200"></thead>
+              <tbody id="roster-tbody" class="divide-y divide-slate-100 text-xs"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: CONFLICTS & EMERGENCY LEAVE SIMULATOR -->
+      <section id="tab-simulator" class="tab-panel hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="font-bold text-slate-900 text-base">⚡ Live Emergency Leave Simulator</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Test what happens if an employee calls in sick suddenly.</p>
+              </div>
+              <span class="px-2.5 py-1 text-xs font-semibold rounded-full bg-rose-50 text-rose-700">What-If Engine</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Select Employee</label>
+                <select id="sim-emp" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm"></select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Select Date</label>
+                <select id="sim-date" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm"></select>
+              </div>
+            </div>
+
+            <button onclick="runSimulation()" class="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-semibold text-sm shadow-sm transition">
+              Simulate Unavailability & Find Backups
+            </button>
+
+            <div id="sim-results" class="hidden space-y-2 pt-2"></div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+            <div>
+              <h3 class="font-bold text-slate-900 text-base">📝 Log Approved Leave / Comp-Off</h3>
+              <p class="text-xs text-slate-500 mt-0.5">Add a leave entry directly to SQLite DB and rebuild the roster.</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Employee</label>
+                <select id="leave-emp" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm"></select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Date</label>
+                <select id="leave-date" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm"></select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Type</label>
+                <select id="leave-type" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                  <option value="planned_leave">Planned Leave</option>
+                  <option value="comp_off">Comp-Off</option>
+                </select>
+              </div>
+            </div>
+            <button onclick="submitLeave()" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-sm transition">
+              Save Leave & Re-Validate Roster
+            </button>
+          </div>
+        </div>
+
+        <!-- SLA-Safe Shift Swap Engine -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-bold text-slate-900 text-base">🔄 Quick Shift Swap (Auto Safety Check)</h3>
+              <p class="text-xs text-slate-500 mt-0.5">Swap two employees' shifts on any day. RosterIQ blocks the swap if it breaks client SLAs.</p>
+            </div>
+            <span class="px-2.5 py-1 text-xs font-semibold rounded-full bg-indigo-50 text-indigo-700">SLA-Safe</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Person 1</label>
+              <select id="swap-emp1" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Person 2</label>
+              <select id="swap-emp2" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Date</label>
+              <select id="swap-date" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm"></select>
+            </div>
+            <button onclick="runShiftSwap()" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-sm transition">
+              Check & Swap
+            </button>
+          </div>
+          <div id="swap-result" class="hidden text-xs font-semibold p-3 rounded-xl"></div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+            <h3 class="font-bold text-slate-900">Detected Coverage Conflicts & Backup Suggestions</h3>
+            <span id="conflict-count-badge" class="px-3 py-1 rounded-full bg-rose-50 text-rose-700 text-xs font-bold">0 issues</span>
+          </div>
+          <div class="overflow-x-auto max-h-96">
+            <table class="w-full text-left text-xs border-collapse">
+              <thead class="bg-slate-50 text-slate-500 uppercase sticky top-0 border-b border-slate-200">
+                <tr>
+                  <th class="px-5 py-3">Date</th>
+                  <th class="px-5 py-3">Severity</th>
+                  <th class="px-5 py-3">Brand</th>
+                  <th class="px-5 py-3">Process</th>
+                  <th class="px-5 py-3">Conflict Details</th>
+                  <th class="px-5 py-3">Suggested Backup</th>
+                </tr>
+              </thead>
+              <tbody id="conflicts-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: ML FORECAST & BURNOUT INSIGHTS -->
+      <section id="tab-ml" class="tab-panel hidden space-y-6">
+        <!-- Honest Accuracy vs Recall Banner + 3-Zone Workforce Summary -->
+        <div class="bg-indigo-50 border border-indigo-200 rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4">
+          <div class="max-w-2xl">
+            <p class="text-xs font-extrabold uppercase tracking-wider text-indigo-700">Why 59.5% Accuracy instead of 92.8%?</p>
+            <p class="text-xs text-slate-700 mt-1 leading-relaxed">
+              On our 1,990-day test set, only <b>143 days</b> had unplanned leaves (6.1% overall rate). A dummy model predicting "Everyone Works" scores <b>92.8% accuracy</b> but catches <b>0/143 sudden leaves</b>. With <code>class_weight="balanced"</code>, our model catches <b>84/143 sudden leaves (58.7% Recall)</b> early!
+            </p>
+          </div>
+          <div id="zone-cards" class="flex gap-2.5 shrink-0"></div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-bold text-slate-900">📈 Model 1: Daily Workload Forecast (Regression)</h3>
+              <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-bold">Random Forest Wins</span>
+            </div>
+            <div id="demand-metrics-box" class="grid grid-cols-2 gap-4 text-sm"></div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+            <div class="flex items-center justify-between mb-4">
+              <h3 class="font-bold text-slate-900">🛡️ Model 2: Burnout & Leave Risk (Classification)</h3>
+              <span class="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-bold">High-Recall Balanced</span>
+            </div>
+            <div id="leave-metrics-box" class="grid grid-cols-2 gap-4 text-sm"></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+            <h3 class="font-bold text-slate-900 mb-1">30-Day Predicted Ticket Volume</h3>
+            <p class="text-xs text-slate-500 mb-4">Forecasted daily workload across all 15 brands (Random Forest Regressor).</p>
+            <canvas id="forecastChart" height="150"></canvas>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+            <h3 class="font-bold text-slate-900 mb-1">Top Burnout & Sudden Leave Drivers</h3>
+            <p class="text-xs text-slate-500 mb-4">Feature Importance from Random Forest Classifier.</p>
+            <canvas id="importanceChart" height="150"></canvas>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm">
+            <h3 class="font-bold text-slate-900 mb-1">Confusion Matrix</h3>
+            <p class="text-xs text-slate-500 mb-4">Evaluated on 20% held-out test working days.</p>
+            <div id="cm-grid" class="grid grid-cols-2 gap-3 text-center"></div>
+            <p class="text-[11px] text-slate-500 mt-4 leading-relaxed">
+              We optimize for <b>Recall</b> using <code>class_weight="balanced"</code> so managers catch sudden leaves early instead of missing coverage gaps.
+            </p>
+          </div>
+
+          <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 shadow-sm overflow-hidden">
+            <h3 class="font-bold text-slate-900 mb-1">Employee Burnout & Leave Risk Leaderboard</h3>
+            <p class="text-xs text-slate-500 mb-4">Live ML probability score for sudden unplanned leave.</p>
+            <div class="overflow-x-auto max-h-80">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead class="bg-slate-50 text-slate-500 uppercase border-b border-slate-200">
+                  <tr>
+                    <th class="px-4 py-2.5">Employee</th>
+                    <th class="px-4 py-2.5">Consec. Days</th>
+                    <th class="px-4 py-2.5">Sundays (30d)</th>
+                    <th class="px-4 py-2.5">Risk Score</th>
+                    <th class="px-4 py-2.5">Status</th>
+                  </tr>
+                </thead>
+                <tbody id="risk-tbody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: BRANDS & SPOF RADAR -->
+      <section id="tab-brands" class="tab-panel hidden">
+        <div id="brands-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5"></div>
+      </section>
+
+      <!-- TAB 5: HR PAYROLL & COMP-OFF -->
+      <section id="tab-payroll" class="tab-panel hidden">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+            <div>
+              <h3 class="font-bold text-slate-900">HR Payroll, Overtime (1.5x) & Comp-Off Summary</h3>
+              <p class="text-xs text-slate-500">Automatically calculated from the active monthly roster.</p>
+            </div>
+            <button onclick="exportExcel()" class="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">
+              ⬇ Download HR Excel
+            </button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs border-collapse">
+              <thead class="bg-slate-50 text-slate-500 uppercase border-b border-slate-200">
+                <tr>
+                  <th class="px-5 py-3">Employee</th>
+                  <th class="px-5 py-3">Role</th>
+                  <th class="px-5 py-3">Pod</th>
+                  <th class="px-5 py-3">Working Days</th>
+                  <th class="px-5 py-3">Sunday Shifts</th>
+                  <th class="px-5 py-3">Leaves</th>
+                  <th class="px-5 py-3">Comp-Offs Earned</th>
+                  <th class="px-5 py-3 text-right">Est. Payroll (₹)</th>
+                </tr>
+              </thead>
+              <tbody id="payroll-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 6: CUSTOM DATA & ONBOARDING -->
+      <section id="tab-onboarding" class="tab-panel hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+            <div>
+              <h3 class="font-bold text-slate-900 text-base">👤 Add New Employee</h3>
+              <p class="text-xs text-slate-500 mt-0.5">Add your own team member directly into the database.</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Full Name</label>
+                <input id="ob-emp-name" type="text" placeholder="e.g. Riya Sharma" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Role</label>
+                <select id="ob-emp-role" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                  <option value="CX Specialist">CX Specialist</option>
+                  <option value="Float Specialist">Float Specialist</option>
+                  <option value="Senior CX">Senior CX</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Operational Pod</label>
+                <select id="ob-emp-pod" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm"></select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Weekly Off Day</label>
+                <select id="ob-emp-off" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                  <option>Sunday</option><option>Monday</option><option>Tuesday</option>
+                  <option>Wednesday</option><option>Thursday</option><option>Friday</option><option>Saturday</option>
+                </select>
+              </div>
+            </div>
+            <button onclick="addEmployee()" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm transition">
+              + Add Employee & Rebuild Roster
+            </button>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+            <div>
+              <h3 class="font-bold text-slate-900 text-base">🏷️ Add Brand & Client SLA Rule</h3>
+              <p class="text-xs text-slate-500 mt-0.5">Configure a new client brand, operating calendar & initial owner.</p>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Brand Name</label>
+                <input id="ob-brand-name" type="text" placeholder="e.g. NykaaGlow" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Category</label>
+                <input id="ob-brand-cat" type="text" placeholder="e.g. Skincare" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Process</label>
+                <select id="ob-brand-proc" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm"></select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Operating Calendar</label>
+                <select id="ob-brand-cal" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm">
+                  <option value="365_days">365 Days (All Days)</option>
+                  <option value="daily_except_holidays">Daily Except Holidays</option>
+                  <option value="sundays_and_holidays_off">Sundays & Holidays Off</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Min Daily Staff</label>
+                <input id="ob-brand-min" type="number" min="1" max="10" value="1" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Assign Employee</label>
+                <select id="ob-brand-emp" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm"></select>
+              </div>
+            </div>
+            <button onclick="addBrandRule()" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm transition">
+              + Save Brand Rule & Assign Staff
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <h3 class="font-bold text-slate-900 text-base">📤 Bulk CSV Upload ("Bring Your Own Team")</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Import multiple employees at once using our CSV template.</p>
+              </div>
+              <a href="/api/download_csv_template" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">
+                ⬇ Sample CSV
+              </a>
+            </div>
+            <input id="csv-file-input" type="file" accept=".csv" class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100" />
+            <button onclick="uploadEmployeesCSV()" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm transition">
+              Upload CSV & Generate Roster
+            </button>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm flex flex-col justify-between space-y-4">
+            <div>
+              <h3 class="font-bold text-slate-900 text-base">🔄 Reset to Clean Demo Dataset</h3>
+              <p class="text-xs text-slate-500 mt-1 leading-relaxed">
+                Restore the original 32-employee, 15-brand, 4-pod D2C dataset anytime—useful after testing custom entries or live demos.
+              </p>
+            </div>
+            <button onclick="resetDemoData()" class="w-full py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold text-sm transition">
+              Reset Database to Demo State
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 7: ACTIVITY LOG (AUDIT TRAIL) -->
+      <section id="tab-audit" class="tab-panel hidden">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+            <div>
+              <h3 class="font-bold text-slate-900">🧾 Live Activity Log (Audit Trail)</h3>
+              <p class="text-xs text-slate-500">Every manual edit, AI action, auto-resolve, and shift swap is tracked automatically.</p>
+            </div>
+            <button onclick="loadAuditLogs()" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">↻ Refresh</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs border-collapse">
+              <thead class="bg-slate-50 text-slate-500 uppercase border-b border-slate-200">
+                <tr>
+                  <th class="px-5 py-3">Time</th>
+                  <th class="px-5 py-3">Who</th>
+                  <th class="px-5 py-3">Action</th>
+                  <th class="px-5 py-3">Target</th>
+                  <th class="px-5 py-3">Details</th>
+                </tr>
+              </thead>
+              <tbody id="audit-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- Click-to-Edit Shift Modal -->
+  <div id="edit-modal" class="hidden fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl max-w-sm w-full p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-slate-900">Override Shift Status</h3>
+        <button onclick="closeEditModal()" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+      </div>
+      <div class="bg-slate-50 rounded-xl p-3 text-xs space-y-1">
+        <p><span class="text-slate-500">Employee:</span> <b id="modal-emp-name"></b></p>
+        <p><span class="text-slate-500">Date:</span> <b id="modal-date"></b></p>
+      </div>
+      <div>
+        <label class="block text-xs font-semibold text-slate-600 mb-1.5">Select New Status</label>
+        <select id="modal-status" class="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-sm font-medium">
+          <option value="WORKING">WORKING (W)</option>
+          <option value="WEEKLY_OFF">WEEKLY_OFF (OFF)</option>
+          <option value="PLANNED_LEAVE">PLANNED_LEAVE (LV)</option>
+          <option value="COMP_OFF">COMP_OFF (CO)</option>
+          <option value="PUBLIC_HOLIDAY">PUBLIC_HOLIDAY (HOL)</option>
+        </select>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeEditModal()" class="px-4 py-2 rounded-lg bg-slate-100 text-slate-700 text-sm font-semibold">Cancel</button>
+        <button onclick="saveShiftOverride()" class="px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold">Save & Re-Validate</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating AI Copilot Button & Drawer -->
+  <button onclick="toggleAIChat()" class="fixed bottom-6 right-6 z-40 flex items-center gap-2 px-5 py-3 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-sm shadow-xl transition">
+    <span>✨</span> Ask RosterIQ AI
+  </button>
+
+  <div id="ai-drawer" class="hidden fixed bottom-20 right-6 z-50 w-96 max-w-[92vw] bg-white rounded-2xl border border-slate-200 shadow-2xl flex flex-col overflow-hidden" style="height: 480px;">
+    <div class="bg-indigo-600 text-white px-5 py-3.5 flex items-center justify-between">
+      <div>
+        <h4 class="font-bold text-sm">✨ RosterIQ AI Copilot</h4>
+        <p class="text-[11px] text-indigo-100">Ask for summaries, risks, or log leaves via chat</p>
+      </div>
+      <button onclick="toggleAIChat()" class="text-indigo-100 hover:text-white font-bold text-base">✕</button>
+    </div>
+
+    <div class="px-3 py-2 bg-slate-50 border-b border-slate-100 flex flex-wrap gap-1.5">
+      <button onclick="quickAI('Summarize this month')" class="px-2.5 py-1 rounded-full bg-white border border-slate-200 text-[11px] font-medium text-slate-700 hover:bg-indigo-50">Summarize Month</button>
+      <button onclick="quickAI('Who has highest burnout risk?')" class="px-2.5 py-1 rounded-full bg-white border border-slate-200 text-[11px] font-medium text-slate-700 hover:bg-indigo-50">Burnout Risks</button>
+      <button onclick="quickAI('Which brands have coverage gaps?')" class="px-2.5 py-1 rounded-full bg-white border border-slate-200 text-[11px] font-medium text-slate-700 hover:bg-indigo-50">Brand Gaps</button>
+    </div>
+
+    <div id="ai-messages" class="flex-1 p-4 overflow-y-auto space-y-3 text-xs bg-white">
+      <div class="bg-indigo-50 text-indigo-950 rounded-xl p-3 leading-relaxed">
+        Hi! I'm connected live to your roster database & ML models. Ask me for a summary, burnout alerts, or type:<br>
+        <span class="font-semibold text-indigo-700">"Give Ananya Rao leave on 2026-12-18"</span>
+      </div>
+    </div>
+
+    <div class="p-3 border-t border-slate-100 bg-slate-50 flex gap-2">
+      <input id="ai-input" type="text" onkeydown="if(event.key==='Enter') sendAIMessage()" placeholder="Ask anything or give a command..." class="flex-1 bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs outline-none focus:ring-2 focus:ring-indigo-500" />
+      <button onclick="sendAIMessage()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">Send</button>
+    </div>
+  </div>
+
+  <script>
+    let currentData = null;
+    let editTarget = null;
+    let forecastChartObj = null;
+    let importanceChartObj = null;
+
+    const TAB_TITLES = {
+      roster: "Command Center & Monthly Roster",
+      simulator: "Conflicts & Emergency Leave Simulator",
+      ml: "ML Workload Forecast & Burnout Risk",
+      brands: "Brands & Single-Point-of-Failure (SPOF) Radar",
+      payroll: "HR Payroll, Overtime & Comp-Off Ledger",
+      onboarding: "Custom Data Entry & Team Onboarding",
+      audit: "Live Activity Log & Audit Trail"
+    };
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.classList.remove("hidden");
+      setTimeout(() => t.classList.add("hidden"), 3800);
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll(".tab-panel").forEach(el => el.classList.add("hidden"));
+      document.querySelectorAll(".nav-item").forEach(el => el.classList.remove("active"));
+      document.getElementById(`tab-${tab}`).classList.remove("hidden");
+      document.getElementById(`nav-${tab}`).classList.add("active");
+      document.getElementById("page-title").textContent = TAB_TITLES[tab];
+      if (tab === "ml") loadMLInsights();
+      if (tab === "audit") loadAuditLogs();
+    }
+
+    async function loadDashboard() {
+      const month = document.getElementById("month-select").value;
+      const pod = document.getElementById("pod-select").value;
+      const res = await fetch(`/api/dashboard?month=${month}&pod=${encodeURIComponent(pod)}`);
+      currentData = await res.json();
+
+      const podSel = document.getElementById("pod-select");
+      if (podSel.options.length <= 1) {
+        currentData.pods.forEach(p => {
+          const opt = document.createElement("option");
+          opt.value = p; opt.textContent = p;
+          podSel.appendChild(opt);
+        });
+      }
+
+      const k = currentData.kpis;
+      document.getElementById("kpi-coverage").textContent = `${k.coverage_health}%`;
+      document.getElementById("kpi-slots").textContent = `${k.covered_slots} / ${k.required_slots} slots`;
+      document.getElementById("kpi-gaps").textContent = k.hard_gaps;
+      document.getElementById("kpi-soft").textContent = `${k.soft_overrides} soft overrides`;
+      document.getElementById("kpi-risk").textContent = k.high_risk_employees;
+      document.getElementById("kpi-payroll").textContent = "₹" + Number(k.est_monthly_payroll_inr).toLocaleString("en-IN");
+
+      renderROIBanner();
+      renderPodScorecard();
+      renderAlerts();
+      renderRosterGrid();
+      renderDropdowns();
+      renderConflicts();
+      renderBrands();
+      renderPayroll();
+    }
+
+    function renderRosterGrid() {
+      const thead = document.getElementById("roster-thead");
+      const tbody = document.getElementById("roster-tbody");
+      const dates = currentData.dates;
+
+      let headHtml = `<tr><th class="px-4 py-3 sticky left-0 bg-slate-50 z-10 min-w-[190px]">Employee / Risk</th>`;
+      dates.forEach(d => { headHtml += `<th class="px-1.5 py-3 text-center">${d.slice(8, 10)}</th>`; });
+      headHtml += `</tr>`;
+      thead.innerHTML = headHtml;
+
+      let bodyHtml = "";
+      currentData.matrix.forEach(row => {
+        const riskBadge = row.risk_level === "High"
+          ? `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">${row.leave_risk_pct}%</span>`
+          : row.risk_level === "Medium"
+          ? `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 text-[10px] font-bold">${row.leave_risk_pct}%</span>`
+          : `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-semibold">${row.leave_risk_pct}%</span>`;
+
+        bodyHtml += `<tr class="hover:bg-slate-50/70">
+          <td class="px-4 py-2.5 sticky left-0 bg-white border-r border-slate-100">
+            <div class="font-semibold text-slate-900 flex items-center">${row.employee}${riskBadge}</div>
+            <div class="text-[10px] text-slate-500">${row.pod} · ${row.role}</div>
+          </td>`;
+
+        dates.forEach(d => {
+          const cell = row.days[d] || { status: "UNASSIGNED", code: "-" };
+          bodyHtml += `<td class="px-1 py-1.5 text-center">
+            <button onclick="openEditModal(${row.employee_id}, '${row.employee.replace(/'/g, "\\'")}', '${d}', '${cell.status}')"
+              class="cell-btn w-8 h-7 rounded-md text-[10px] font-bold pill-${cell.code}">
+              ${cell.code}
+            </button>
+          </td>`;
+        });
+        bodyHtml += `</tr>`;
+      });
+      tbody.innerHTML = bodyHtml;
+    }
+
+    function renderDropdowns() {
+      const empHtml = currentData.employees.map(e =>
+        `<option value="${e.id}">${e.name} (${e.pod})</option>`
+      ).join("");
+      document.getElementById("sim-emp").innerHTML = empHtml;
+      document.getElementById("leave-emp").innerHTML = empHtml;
+      document.getElementById("swap-emp1").innerHTML = empHtml;
+      document.getElementById("swap-emp2").innerHTML = empHtml;
+      if (currentData.employees.length > 1) document.getElementById("swap-emp2").selectedIndex = 1;
+      document.getElementById("ob-brand-emp").innerHTML = `<option value="">-- Optional --</option>` + empHtml;
+
+      const dateHtml = currentData.dates.map(d => `<option value="${d}">${d}</option>`).join("");
+      document.getElementById("sim-date").innerHTML = dateHtml;
+      document.getElementById("leave-date").innerHTML = dateHtml;
+      document.getElementById("swap-date").innerHTML = dateHtml;
+
+      document.getElementById("ob-emp-pod").innerHTML = currentData.pod_objects.map(p =>
+        `<option value="${p.id}">${p.name}</option>`
+      ).join("");
+      document.getElementById("ob-brand-proc").innerHTML = currentData.processes.map(pr =>
+        `<option value="${pr.id}">${pr.name}</option>`
+      ).join("");
+    }
+
+    function renderConflicts() {
+      const list = currentData.conflicts;
+      document.getElementById("conflict-count-badge").textContent = `${list.length} logged issues`;
+      const tbody = document.getElementById("conflicts-tbody");
+      if (!list.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="px-5 py-8 text-center text-emerald-600 font-semibold">🎉 Zero conflicts! 100% coverage achieved.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = list.slice(0, 80).map(c => {
+        const sevBadge = c.severity === "HARD_GAP"
+          ? `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold text-[10px]">HARD GAP</span>`
+          : `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-bold text-[10px]">${c.severity}</span>`;
+        return `<tr class="hover:bg-slate-50">
+          <td class="px-5 py-2.5 font-medium text-slate-800">${c.date}</td>
+          <td class="px-5 py-2.5">${sevBadge}</td>
+          <td class="px-5 py-2.5 font-semibold text-slate-900">${c.brand}</td>
+          <td class="px-5 py-2.5">${c.process}</td>
+          <td class="px-5 py-2.5 text-slate-600">${c.message}</td>
+          <td class="px-5 py-2.5 font-medium text-indigo-700">${c.suggested_backup || "—"}</td>
+        </tr>`;
+      }).join("");
+    }
+
+    function renderBrands() {
+      const grid = document.getElementById("brands-grid");
+      grid.innerHTML = currentData.brands.map(b => {
+        const isSpof = b.staffing_type === "Single";
+        return `<div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm flex flex-col justify-between gap-3">
+          <div class="flex items-start justify-between">
+            <div>
+              <h4 class="font-bold text-slate-900 text-base">${b.name}</h4>
+              <p class="text-xs text-slate-500">${b.category}</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${isSpof ? 'bg-amber-50 text-amber-700' : 'bg-indigo-50 text-indigo-700'}">
+              ${isSpof ? 'Single-Staff (SPOF)' : `Multi-Staff (${b.emp_count})`}
+            </span>
+          </div>
+          <div class="text-xs text-slate-600">
+            <span class="font-semibold text-slate-700">Processes:</span> ${b.processes || "None assigned"}
+          </div>
+          <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
+            <span class="text-slate-500">Monthly Hard Gaps</span>
+            <span class="font-bold ${b.hard_gaps > 0 ? 'text-rose-600' : 'text-emerald-600'}">${b.hard_gaps} gaps</span>
+          </div>
+        </div>`;
+      }).join("");
+    }
+
+    function renderPayroll() {
+      const tbody = document.getElementById("payroll-tbody");
+      tbody.innerHTML = currentData.payroll.map(p => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-5 py-3 font-semibold text-slate-900">${p.name}</td>
+          <td class="px-5 py-3 text-slate-600">${p.role}</td>
+          <td class="px-5 py-3 text-slate-600">${p.pod}</td>
+          <td class="px-5 py-3 font-semibold">${p.working_days}</td>
+          <td class="px-5 py-3">${p.sunday_shifts}</td>
+          <td class="px-5 py-3">${p.leaves}</td>
+          <td class="px-5 py-3"><span class="px-2 py-0.5 rounded bg-purple-50 text-purple-700 font-bold">+${p.comp_offs_earned}</span></td>
+          <td class="px-5 py-3 text-right font-bold text-slate-900">₹${Number(p.total_payroll_inr).toLocaleString("en-IN")}</td>
+        </tr>
+      `).join("");
+    }
+
+    async function loadMLInsights() {
+      const res = await fetch("/api/ml_insights");
+      const data = await res.json();
+      const dm = data.metrics.demand;
+      const lm = data.metrics.leave_risk;
+
+      if (dm) {
+        document.getElementById("demand-metrics-box").innerHTML = `
+          <div class="bg-slate-50 rounded-xl p-4">
+            <p class="text-xs text-slate-500 font-semibold">Linear Regression</p>
+            <p class="text-xl font-bold text-slate-800 mt-1">R² ${dm.linear_regression.r2}</p>
+            <p class="text-xs text-slate-500">MAE: ${dm.linear_regression.mae} tickets</p>
+          </div>
+          <div class="bg-emerald-50 rounded-xl p-4 border border-emerald-200">
+            <p class="text-xs text-emerald-700 font-semibold">Random Forest Regressor ★</p>
+            <p class="text-xl font-extrabold text-emerald-800 mt-1">R² ${dm.random_forest.r2}</p>
+            <p class="text-xs text-emerald-700">MAE: ${dm.random_forest.mae} tickets</p>
+          </div>`;
+      }
+
+      if (lm) {
+        const best = lm.models[lm.best_model];
+        const rf = lm.models["Random Forest Classifier"];
+        document.getElementById("leave-metrics-box").innerHTML = `
+          <div class="bg-indigo-50 rounded-xl p-4 border border-indigo-200">
+            <p class="text-xs text-indigo-700 font-semibold">${lm.best_model} ★</p>
+            <p class="text-xl font-extrabold text-indigo-900 mt-1">Recall ${(best.recall * 100).toFixed(1)}%</p>
+            <p class="text-xs text-indigo-700">Acc: ${(best.accuracy * 100).toFixed(1)}% · F1: ${best.f1}</p>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-4">
+            <p class="text-xs text-slate-500 font-semibold">Random Forest Classifier</p>
+            <p class="text-xl font-bold text-slate-800 mt-1">Recall ${(rf.recall * 100).toFixed(1)}%</p>
+            <p class="text-xs text-slate-500">Acc: ${(rf.accuracy * 100).toFixed(1)}% · F1: ${rf.f1}</p>
+          </div>`;
+
+        const cm = best.confusion_matrix;
+        document.getElementById("cm-grid").innerHTML = `
+          <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3">
+            <p class="text-[10px] font-bold text-emerald-700 uppercase">True Negative</p>
+            <p class="text-2xl font-extrabold text-emerald-900 mt-1">${cm[0][0]}</p>
+            <p class="text-[10px] text-emerald-600">Correctly Working</p>
+          </div>
+          <div class="bg-amber-50 border border-amber-200 rounded-xl p-3">
+            <p class="text-[10px] font-bold text-amber-700 uppercase">False Positive</p>
+            <p class="text-2xl font-extrabold text-amber-900 mt-1">${cm[0][1]}</p>
+            <p class="text-[10px] text-amber-600">Early Alert</p>
+          </div>
+          <div class="bg-rose-50 border border-rose-200 rounded-xl p-3">
+            <p class="text-[10px] font-bold text-rose-700 uppercase">False Negative</p>
+            <p class="text-2xl font-extrabold text-rose-900 mt-1">${cm[1][0]}</p>
+            <p class="text-[10px] text-rose-600">Missed Leave</p>
+          </div>
+          <div class="bg-indigo-50 border border-indigo-200 rounded-xl p-3">
+            <p class="text-[10px] font-bold text-indigo-700 uppercase">True Positive</p>
+            <p class="text-2xl font-extrabold text-indigo-900 mt-1">${cm[1][1]}</p>
+            <p class="text-[10px] text-indigo-600">Caught Sudden Leave</p>
+          </div>`;
+      }
+
+      if (forecastChartObj) forecastChartObj.destroy();
+      forecastChartObj = new Chart(document.getElementById("forecastChart"), {
+        type: "line",
+        data: {
+          labels: data.forecast.map(r => r.date.slice(5)),
+          datasets: [{
+            label: "Predicted Daily Tickets",
+            data: data.forecast.map(r => r.predicted_tickets),
+            borderColor: "#4F46E5",
+            backgroundColor: "rgba(79, 70, 229, 0.10)",
+            fill: true,
+            tension: 0.35,
+            pointRadius: 2.5
+          }]
+        },
+        options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: false } } }
+      });
+
+      if (lm && lm.feature_importance) {
+        if (importanceChartObj) importanceChartObj.destroy();
+        importanceChartObj = new Chart(document.getElementById("importanceChart"), {
+          type: "bar",
+          data: {
+            labels: lm.feature_importance.map(f => f.feature),
+            datasets: [{
+              label: "Importance",
+              data: lm.feature_importance.map(f => f.importance),
+              backgroundColor: "#4F46E5",
+              borderRadius: 6
+            }]
+          },
+          options: { indexAxis: "y", plugins: { legend: { display: false } } }
+        });
+      }
+
+      const lowC = data.risk_scores.filter(r => r.risk_level === "Low").length;
+      const medC = data.risk_scores.filter(r => r.risk_level === "Medium").length;
+      const highC = data.risk_scores.filter(r => r.risk_level === "High").length;
+      document.getElementById("zone-cards").innerHTML = `
+        <div class="bg-white border border-emerald-200 rounded-xl px-3.5 py-2 text-center">
+          <p class="text-[10px] font-bold text-emerald-700 uppercase">Safe</p>
+          <p class="text-lg font-extrabold text-emerald-800">${lowC}</p>
+        </div>
+        <div class="bg-white border border-amber-200 rounded-xl px-3.5 py-2 text-center">
+          <p class="text-[10px] font-bold text-amber-700 uppercase">Watch</p>
+          <p class="text-lg font-extrabold text-amber-800">${medC}</p>
+        </div>
+        <div class="bg-white border border-rose-200 rounded-xl px-3.5 py-2 text-center">
+          <p class="text-[10px] font-bold text-rose-700 uppercase">Burnout</p>
+          <p class="text-lg font-extrabold text-rose-800">${highC}</p>
+        </div>`;
+
+
+      document.getElementById("risk-tbody").innerHTML = data.risk_scores.map(r => {
+        const badge = r.risk_level === "High"
+          ? "bg-rose-100 text-rose-700"
+          : r.risk_level === "Medium" ? "bg-amber-100 text-amber-700" : "bg-emerald-100 text-emerald-700";
+        return `<tr class="hover:bg-slate-50">
+          <td class="px-4 py-2.5 font-semibold text-slate-900">${r.employee_name}</td>
+          <td class="px-4 py-2.5">${r.prev_consecutive_days} days</td>
+          <td class="px-4 py-2.5">${r.sunday_shifts_last_30d}</td>
+          <td class="px-4 py-2.5">
+            <div class="flex items-center gap-2">
+              <div class="w-20 bg-slate-100 rounded-full h-2 overflow-hidden">
+                <div class="h-2 rounded-full ${r.risk_level === 'High' ? 'bg-rose-500' : r.risk_level === 'Medium' ? 'bg-amber-500' : 'bg-emerald-500'}" style="width:${r.leave_risk_pct}%"></div>
+              </div>
+              <span class="font-bold">${r.leave_risk_pct}%</span>
+            </div>
+          </td>
+          <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${badge}">${r.risk_level}</span></td>
+        </tr>`;
+      }).join("");
+    }
+
+    async function autoResolveGaps() {
+      const month = document.getElementById("month-select").value;
+      const res = await fetch("/api/auto_resolve", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ month })
+      });
+      const data = await res.json();
+      const net = data.roi ? ` | Net Saving: ₹${Number(data.roi.net_saving_inr).toLocaleString("en-IN")}` : "";
+      showToast(`⚡ Fixed ${data.resolved_count} gaps! ${data.before_kpis.coverage_health}% → ${data.after_kpis.coverage_health}%${net}`);
+      loadDashboard();
+    }
+
+    async function copyWhatsAppRoster() {
+      const month = document.getElementById("month-select").value;
+      const pod = document.getElementById("pod-select").value;
+      const res = await fetch(`/api/whatsapp_summary?month=${month}&pod=${encodeURIComponent(pod)}`);
+      const data = await res.json();
+      await navigator.clipboard.writeText(data.text);
+      showToast("📋 WhatsApp Roster copied to clipboard!");
+    }
+
+    async function addEmployee() {
+      const name = document.getElementById("ob-emp-name").value.trim();
+      if (!name) return showToast("Please enter an employee name.");
+      const month = document.getElementById("month-select").value;
+      await fetch("/api/add_employee", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          role: document.getElementById("ob-emp-role").value,
+          pod_id: document.getElementById("ob-emp-pod").value,
+          weekly_off_day: document.getElementById("ob-emp-off").value,
+          month
+        })
+      });
+      document.getElementById("ob-emp-name").value = "";
+      showToast(`👤 Added ${name} & updated roster!`);
+      loadDashboard();
+    }
+
+    async function addBrandRule() {
+      const brand_name = document.getElementById("ob-brand-name").value.trim();
+      if (!brand_name) return showToast("Please enter a brand name.");
+      const month = document.getElementById("month-select").value;
+      await fetch("/api/add_brand_rule", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          brand_name,
+          category: document.getElementById("ob-brand-cat").value.trim() || "D2C",
+          process_id: document.getElementById("ob-brand-proc").value,
+          operating_calendar: document.getElementById("ob-brand-cal").value,
+          min_daily_staff: document.getElementById("ob-brand-min").value,
+          employee_id: document.getElementById("ob-brand-emp").value || null,
+          month
+        })
+      });
+      document.getElementById("ob-brand-name").value = "";
+      showToast(`🏷️ Saved ${brand_name} SLA rule & rebuilt roster!`);
+      loadDashboard();
+    }
+
+    async function uploadEmployeesCSV() {
+      const input = document.getElementById("csv-file-input");
+      if (!input.files.length) return showToast("Please select a CSV file first.");
+      const formData = new FormData();
+      formData.append("file", input.files[0]);
+      formData.append("month", document.getElementById("month-select").value);
+      const res = await fetch("/api/upload_employees_csv", { method: "POST", body: formData });
+      const data = await res.json();
+      if (data.error) return showToast("❌ " + data.error);
+      showToast(`📤 Imported ${data.added} employees from CSV!`);
+      input.value = "";
+      loadDashboard();
+    }
+
+    async function resetDemoData() {
+      const month = document.getElementById("month-select").value;
+      await fetch("/api/reset_demo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ month })
+      });
+      showToast("🔄 Restored clean 32-employee demo dataset!");
+      loadDashboard();
+    }
+
+    function openEditModal(empId, empName, dateStr, currentStatus) {
+      editTarget = { employee_id: empId, date: dateStr };
+      document.getElementById("modal-emp-name").textContent = empName;
+      document.getElementById("modal-date").textContent = dateStr;
+      document.getElementById("modal-status").value = currentStatus;
+      document.getElementById("edit-modal").classList.remove("hidden");
+    }
+
+    function closeEditModal() {
+      document.getElementById("edit-modal").classList.add("hidden");
+    }
+
+    async function saveShiftOverride() {
+      const month = document.getElementById("month-select").value;
+      const status = document.getElementById("modal-status").value;
+      await fetch("/api/override", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ month, employee_id: editTarget.employee_id, date: editTarget.date, status })
+      });
+      closeEditModal();
+      showToast("Shift updated & coverage re-validated!");
+      loadDashboard();
+    }
+
+    async function regenerateRoster() {
+      const month = document.getElementById("month-select").value;
+      await fetch("/api/regenerate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ month })
+      });
+      showToast(`Roster reset for ${month}!`);
+      loadDashboard();
+    }
+
+    async function runSimulation() {
+      const month = document.getElementById("month-select").value;
+      const employee_id = document.getElementById("sim-emp").value;
+      const date = document.getElementById("sim-date").value;
+      const res = await fetch("/api/simulate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ month, employee_id, date })
+      });
+      const data = await res.json();
+      const box = document.getElementById("sim-results");
+      box.classList.remove("hidden");
+
+      if (!data.impacts.length) {
+        box.innerHTML = `<div class="p-3 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-semibold">✅ No brand coverage gap on ${date}. Remaining team covers all SLAs.</div>`;
+        return;
+      }
+
+      box.innerHTML = data.impacts.map(i => `
+        <div class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs space-y-1">
+          <div class="flex justify-between font-bold text-rose-800">
+            <span>${i.Brand} · ${i.Process}</span>
+            <span>${i.Impact}</span>
+          </div>
+          <p class="text-indigo-800 font-semibold">Recommended Backup: ${i["Backup Suggestion"]}</p>
+        </div>
+      `).join("");
+    }
+
+    async function submitLeave() {
+      const employee_id = document.getElementById("leave-emp").value;
+      const date = document.getElementById("leave-date").value;
+      const leave_type = document.getElementById("leave-type").value;
+      await fetch("/api/add_leave", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ employee_id, date, leave_type })
+      });
+      showToast("Leave saved & roster re-validated!");
+      loadDashboard();
+    }
+
+    function exportExcel() {
+      const month = document.getElementById("month-select").value;
+      window.location.href = `/api/export_excel?month=${month}`;
+    }
+
+    function toggleAIChat() {
+      document.getElementById("ai-drawer").classList.toggle("hidden");
+    }
+
+    function quickAI(text) {
+      document.getElementById("ai-input").value = text;
+      sendAIMessage();
+    }
+
+    function formatAIReply(text) {
+      return text
+        .replace(/\*\*(.*?)\*\*/g, "<b>$1</b>")
+        .replace(/\n/g, "<br>");
+    }
+
+    async function sendAIMessage() {
+      const input = document.getElementById("ai-input");
+      const msg = input.value.trim();
+      if (!msg) return;
+      input.value = "";
+
+      const box = document.getElementById("ai-messages");
+      box.innerHTML += `<div class="flex justify-end"><div class="bg-indigo-600 text-white rounded-xl px-3.5 py-2 max-w-[85%]">${msg}</div></div>`;
+      box.scrollTop = box.scrollHeight;
+
+      const month = document.getElementById("month-select").value;
+      const res = await fetch("/api/ai_chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ month, message: msg })
+      });
+      const data = await res.json();
+
+      box.innerHTML += `<div class="bg-slate-100 text-slate-800 rounded-xl p-3 max-w-[92%] leading-relaxed">${formatAIReply(data.reply)}</div>`;
+      box.scrollTop = box.scrollHeight;
+
+      if (data.refresh) {
+        showToast("✨ AI updated the roster!");
+        loadDashboard();
+      }
+    }
+
+    function toggleAlerts() {
+      document.getElementById("alert-dropdown").classList.toggle("hidden");
+    }
+
+    function renderAlerts() {
+      const list = currentData.alerts || [];
+      const badge = document.getElementById("alert-badge");
+      if (list.length) {
+        badge.textContent = list.length;
+        badge.classList.remove("hidden");
+      } else {
+        badge.classList.add("hidden");
+      }
+      const box = document.getElementById("alert-list");
+      if (!list.length) {
+        box.innerHTML = `<div class="p-4 text-center text-emerald-600 font-semibold">🎉 All clear! Zero urgent alerts.</div>`;
+        return;
+      }
+      box.innerHTML = list.map(a => `
+        <div class="p-3.5 hover:bg-slate-50 space-y-1.5">
+          <p class="font-bold text-slate-900">${a.type === "gap" ? "🚨" : "🔥"} ${a.title}</p>
+          <p class="text-slate-600 leading-snug">${a.desc}</p>
+          ${a.action === "auto_resolve"
+            ? `<button onclick="toggleAlerts(); autoResolveGaps();" class="mt-1 px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-semibold text-[11px]">⚡ Fix Now</button>`
+            : `<button onclick="toggleAlerts(); switchTab('ml');" class="mt-1 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-semibold text-[11px]">View Burnout Risk →</button>`}
+        </div>
+      `).join("");
+    }
+
+    function renderROIBanner() {
+      const r = currentData.roi || { penalty_exposure_inr: 0, penalty_per_gap_inr: 2000 };
+      const gaps = currentData.kpis.hard_gaps;
+      const el = document.getElementById("roi-headline");
+      if (gaps === 0) {
+        el.innerHTML = `🎉 Zero Open Gaps! Your team has <b>₹0 SLA penalty risk</b> for ${currentData.month}.`;
+      } else {
+        el.innerHTML = `Est. SLA Penalty Risk: <b>₹${Number(r.penalty_exposure_inr).toLocaleString("en-IN")}</b> across ${gaps} open gaps (₹${Number(r.penalty_per_gap_inr).toLocaleString("en-IN")}/gap).`;
+      }
+    }
+
+    function renderPodScorecard() {
+      const grid = document.getElementById("pod-scorecard-grid");
+      const list = currentData.pod_scorecard || [];
+      grid.innerHTML = list.map(p => {
+        const gColor = p.grade.startsWith("A")
+          ? "bg-emerald-100 text-emerald-700"
+          : p.grade === "B" ? "bg-amber-100 text-amber-700" : "bg-rose-100 text-rose-700";
+        return `<div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex items-center justify-between">
+          <div>
+            <p class="font-bold text-slate-900 text-sm">${p.name}</p>
+            <p class="text-[11px] text-slate-500">Lead: ${p.lead} · ${p.headcount} staff</p>
+            <p class="text-[11px] text-slate-600 mt-1.5"><b>${p.hard_gaps}</b> gaps · <b>${p.avg_risk_pct}%</b> avg risk</p>
+          </div>
+          <div class="w-11 h-11 rounded-xl flex items-center justify-center font-extrabold text-base ${gColor}">
+            ${p.grade}
+          </div>
+        </div>`;
+      }).join("");
+    }
+
+    async function runShiftSwap() {
+      const month = document.getElementById("month-select").value;
+      const emp1_id = document.getElementById("swap-emp1").value;
+      const emp2_id = document.getElementById("swap-emp2").value;
+      const date = document.getElementById("swap-date").value;
+      const res = await fetch("/api/shift_swap", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ month, emp1_id, emp2_id, date })
+      });
+      const data = await res.json();
+      const box = document.getElementById("swap-result");
+      box.classList.remove("hidden");
+      if (data.approved) {
+        box.className = "text-xs font-semibold p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800";
+        box.textContent = "✅ " + data.message;
+        showToast("🔄 Shift swap approved & saved!");
+        loadDashboard();
+      } else {
+        box.className = "text-xs font-semibold p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800";
+        box.textContent = "🛡️ " + data.message;
+      }
+    }
+
+    async function loadAuditLogs() {
+      const res = await fetch("/api/audit_logs");
+      const data = await res.json();
+      const tbody = document.getElementById("audit-tbody");
+      if (!data.logs || !data.logs.length) {
+        tbody.innerHTML = `<tr><td colspan="5" class="px-5 py-8 text-center text-slate-400">No activity yet. Try editing a shift, swapping, or running Auto-Resolve!</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = data.logs.map(l => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-5 py-2.5 text-slate-500 whitespace-nowrap">${l.timestamp}</td>
+          <td class="px-5 py-2.5 font-semibold text-slate-800">${l.actor}</td>
+          <td class="px-5 py-2.5"><span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 font-bold text-[10px]">${l.action_type}</span></td>
+          <td class="px-5 py-2.5 font-medium text-slate-900">${l.target}</td>
+          <td class="px-5 py-2.5 text-slate-600">${l.details}</td>
+        </tr>
+      `).join("");
+    }
+
+    loadDashboard();
+  </script>
+</body>
+</html>
