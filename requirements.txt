@@ -1,3 +1,9 @@
-streamlit
+flask
+gunicorn
 pandas
-
+numpy
+scikit-learn
+openpyxl
+joblib
+matplotlib
+seaborn
